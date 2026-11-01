@@ -10,8 +10,19 @@ from tkinter import filedialog, messagebox, ttk
 
 import yt_dlp
 
-FORMATS = ["mp3", "m4a", "opus", "flac", "wav"]
-QUALITIES = ["0", "320", "256", "192", "128"]  # kbps, 0 = best
+AUDIO_FORMATS = ["mp3", "m4a", "opus", "flac", "wav"]
+AUDIO_QUALITIES = ["0", "320", "256", "192", "128"]  # kbps, 0 = best
+
+VIDEO_FORMATS = ["mp4", "mkv", "webm"]
+VIDEO_RESOLUTIONS = [
+    "Best",
+    "2160p (4K)",
+    "1440p (2K)",
+    "1080p",
+    "720p",
+    "480p",
+    "360p",
+]
 
 CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home())) / "YT-Song-Downloader"
 CONFIG_FILE = CONFIG_DIR / "config.json"
@@ -45,8 +56,8 @@ def save_default_folder(folder_path: str):
 class App:
     def __init__(self, root):
         self.root = root
-        root.title("YT Song Downloader")
-        root.geometry("680x520")
+        root.title("YT Media & Song Downloader")
+        root.geometry("700x540")
         self.msgs = queue.Queue()
 
         # Warn if FFmpeg is missing on startup
@@ -54,7 +65,7 @@ class App:
             messagebox.showwarning(
                 "FFmpeg Not Found",
                 "FFmpeg was not found on your system.\n\n"
-                "FFmpeg is required for converting and tagging songs. "
+                "FFmpeg is required for converting, merging, and tagging media. "
                 "Please install FFmpeg (for example, run 'winget install ffmpeg') "
                 "and restart the app.",
             )
@@ -62,18 +73,30 @@ class App:
         frm = ttk.Frame(root, padding=12)
         frm.pack(fill="both", expand=True)
 
-        ttk.Label(frm, text="YouTube URL (video or playlist):").pack(anchor="w")
+        ttk.Label(
+            frm, text="Media URL (YouTube, TikTok, Twitter/X, Instagram, etc.):"
+        ).pack(anchor="w")
         self.url = ttk.Entry(frm)
         self.url.pack(fill="x", pady=(0, 8))
 
         row = ttk.Frame(frm)
         row.pack(fill="x", pady=(0, 8))
+
+        # Mode: Audio vs Video
+        ttk.Label(row, text="Type:").pack(side="left")
+        self.mode = ttk.Combobox(row, values=["Audio", "Video"], state="readonly", width=8)
+        self.mode.set("Audio")
+        self.mode.pack(side="left", padx=(4, 16))
+        self.mode.bind("<<ComboboxSelected>>", self.on_mode_change)
+
         ttk.Label(row, text="Format:").pack(side="left")
-        self.fmt = ttk.Combobox(row, values=FORMATS, state="readonly", width=8)
+        self.fmt = ttk.Combobox(row, values=AUDIO_FORMATS, state="readonly", width=8)
         self.fmt.set("mp3")
         self.fmt.pack(side="left", padx=(4, 16))
-        ttk.Label(row, text="Quality (kbps, 0 = best):").pack(side="left")
-        self.quality = ttk.Combobox(row, values=QUALITIES, width=6)
+
+        self.lbl_quality = ttk.Label(row, text="Quality (kbps, 0 = best):")
+        self.lbl_quality.pack(side="left")
+        self.quality = ttk.Combobox(row, values=AUDIO_QUALITIES, width=12)
         self.quality.set("0")
         self.quality.pack(side="left", padx=4)
 
@@ -95,6 +118,20 @@ class App:
 
         root.after(100, self.poll)
 
+    def on_mode_change(self, event=None):
+        if self.mode.get() == "Video":
+            self.fmt.configure(values=VIDEO_FORMATS)
+            self.fmt.set("mp4")
+            self.lbl_quality.configure(text="Resolution:")
+            self.quality.configure(values=VIDEO_RESOLUTIONS)
+            self.quality.set("Best")
+        else:
+            self.fmt.configure(values=AUDIO_FORMATS)
+            self.fmt.set("mp3")
+            self.lbl_quality.configure(text="Quality (kbps, 0 = best):")
+            self.quality.configure(values=AUDIO_QUALITIES)
+            self.quality.set("0")
+
     def pick_dir(self):
         d = filedialog.askdirectory(initialdir=self.outdir.get())
         if d:
@@ -110,19 +147,20 @@ class App:
     def start(self):
         url = self.url.get().strip()
         if not url:
-            messagebox.showwarning("Missing URL", "Paste a YouTube link first.")
+            messagebox.showwarning("Missing URL", "Paste a media link first.")
             return
         folder = self.outdir.get().strip()
         if not folder:
             messagebox.showwarning("Missing folder", "Choose a folder to save to.")
             return
         save_default_folder(folder)
+        mode = self.mode.get()
         fmt = self.fmt.get()
         quality = self.quality.get()
         self.btn.configure(state="disabled")
         self.progress["value"] = 0
         threading.Thread(
-            target=self.worker, args=(url, folder, fmt, quality), daemon=True
+            target=self.worker, args=(url, folder, mode, fmt, quality), daemon=True
         ).start()
 
     def hook(self, d):
@@ -133,30 +171,62 @@ class App:
                 self.msgs.put(("progress", d.get("downloaded_bytes", 0) / total * 100))
             self.msgs.put(("status", f"Downloading {d.get('_percent_str', '').strip()}"))
         elif d["status"] == "finished":
-            title = d.get("info_dict", {}).get("title", "track")
+            title = d.get("info_dict", {}).get("title", "media")
             self.msgs.put(("log", f"Downloaded: {title}"))
-            self.msgs.put(("status", "Converting and tagging..."))
+            self.msgs.put(("status", "Processing, merging, and tagging..."))
 
-    def worker(self, url, folder, fmt, quality):
+    def worker(self, url, folder, mode, fmt, quality):
         out = Path(folder)
         out.mkdir(parents=True, exist_ok=True)
-        opts = {
-            "format": "bestaudio/best",
-            "outtmpl": str(out / "%(title)s.%(ext)s"),
-            "writethumbnail": True,
-            "progress_hooks": [self.hook],
-            "postprocessors": [
-                {
-                    "key": "FFmpegExtractAudio",
-                    "preferredcodec": fmt,
-                    "preferredquality": quality,
-                },
-                {"key": "FFmpegMetadata", "add_metadata": True},
-                {"key": "EmbedThumbnail"},
-            ],
-            "quiet": True,
-            "no_warnings": True,
-        }
+
+        if mode == "Video":
+            res_map = {
+                "Best": None,
+                "2160p (4K)": 2160,
+                "1440p (2K)": 1440,
+                "1080p": 1080,
+                "720p": 720,
+                "480p": 480,
+                "360p": 360,
+            }
+            h = res_map.get(quality)
+            if h:
+                format_selector = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
+            else:
+                format_selector = "bestvideo+bestaudio/best"
+
+            opts = {
+                "format": format_selector,
+                "outtmpl": str(out / "%(title)s.%(ext)s"),
+                "merge_output_format": fmt,
+                "writethumbnail": True,
+                "progress_hooks": [self.hook],
+                "postprocessors": [
+                    {"key": "FFmpegMetadata", "add_metadata": True},
+                    {"key": "EmbedThumbnail"},
+                ],
+                "quiet": True,
+                "no_warnings": True,
+            }
+        else:
+            opts = {
+                "format": "bestaudio/best",
+                "outtmpl": str(out / "%(title)s.%(ext)s"),
+                "writethumbnail": True,
+                "progress_hooks": [self.hook],
+                "postprocessors": [
+                    {
+                        "key": "FFmpegExtractAudio",
+                        "preferredcodec": fmt,
+                        "preferredquality": quality,
+                    },
+                    {"key": "FFmpegMetadata", "add_metadata": True},
+                    {"key": "EmbedThumbnail"},
+                ],
+                "quiet": True,
+                "no_warnings": True,
+            }
+
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 ydl.download([url])

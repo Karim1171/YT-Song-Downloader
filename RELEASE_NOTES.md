@@ -1,3 +1,19 @@
+# Release Notes - v1.1.0
+
+## Overview
+
+v1.1.0 adds full video downloading support alongside audio, and expands support to TikTok, Twitter/X, Instagram, and hundreds of other platforms.
+
+## What's New in v1.1.0
+
+- **Video Downloading**: Download videos in MP4, MKV, or WEBM format.
+- **Resolution Control**: Select resolution up to 4K (Best, 2160p, 1440p, 1080p, 720p, 480p, 360p).
+- **Multi-Platform Support**: Paste links from YouTube, TikTok, Twitter/X, Instagram, Facebook, Reddit, SoundCloud, and 1,000+ other supported sites.
+- **Automatic Audio/Video Merging**: High-definition video streams and audio streams are automatically merged into a single clean file using FFmpeg.
+- **Metadata & Thumbnails**: Embedded title, author, and cover art work across both audio and video downloads.
+
+---
+
 # Release Notes - v1.0.0
 
 ## Overview

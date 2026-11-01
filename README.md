@@ -1,6 +1,6 @@
 # YT-Song-Downloader
 
-A simple Windows desktop app that downloads YouTube audio as MP3 (or M4A, Opus, FLAC, WAV) with the title, channel name, and thumbnail saved into the file.
+A simple Windows desktop app that downloads videos and audio from YouTube, TikTok, Twitter/X, Instagram, and other websites with titles, channel names, and thumbnails saved into the file.
 
 ## Download
 
@@ -9,10 +9,10 @@ https://github.com/Karim1171/YT-Song-Downloader/releases/latest
 
 ## Features
 
-- Paste any YouTube video or playlist link.
-- Convert audio to MP3, M4A, Opus, FLAC, or WAV.
-- Choose audio quality (0 is best, or 128 to 320 kbps).
-- Automatically writes song titles and channel names into file tags.
+- Paste links from YouTube, TikTok, Twitter/X, Instagram, Facebook, Reddit, SoundCloud, and 1,000+ supported sites.
+- Download as **Audio** (MP3, M4A, Opus, FLAC, WAV) or **Video** (MP4, MKV, WEBM).
+- Choose video resolution (Best, 4K, 1440p, 1080p, 720p, etc.) or audio bitrate (up to best quality 0).
+- Automatically writes titles and channel names into file tags.
 - Embeds video thumbnails as album artwork.
 - Remembers your chosen download folder for future downloads.
 - Visual progress bar and live status log.
@@ -24,7 +24,7 @@ Screenshot coming soon
 ## Requirements
 
 - Windows 10 or 11.
-- FFmpeg, required for conversion and tagging (needed for both options below).
+- FFmpeg, required for conversion, video merging, and tagging (needed for both options below).
 - Python 3.10 or newer, only if you run from source. tkinter is included with the standard Windows installer.
 
 To check if FFmpeg is already installed, open PowerShell or Command Prompt and run:
@@ -78,13 +78,13 @@ The file appears at `dist\YT-Song-Downloader.exe`. FFmpeg must still be installe
 
 ## How to Use
 
-1. Paste a YouTube video or playlist link into the URL field.
-2. Choose your preferred audio format from the dropdown menu.
-3. Choose your audio quality. Value 0 gives the best quality.
+1. Paste a media link into the URL field (YouTube, TikTok, Twitter/X, Instagram, etc.).
+2. Choose **Audio** or **Video** under the Type dropdown.
+3. Choose your preferred format and quality / resolution.
 4. Choose an output folder with the Browse button, or type a path into the box.
 5. Click Download.
 
-Songs go to C:\Music the first time. Choose another folder with Browse, and the app will remember it for next time.
+Songs and videos go to C:\Music the first time. Choose another folder with Browse, and the app will remember it for next time.
 
 ## Troubleshooting
 
@@ -93,7 +93,7 @@ Songs go to C:\Music the first time. Choose another folder with Browse, and the 
 ```powershell
 pip install -U yt-dlp
 ```
-YouTube changes often break older versions of yt-dlp. If you use the .exe, a newer release may be needed.
+Site changes often break older versions of yt-dlp. If you use the .exe, a newer release may be needed.
 - Windows SmartScreen warning on the .exe: The app is not code-signed. Click "More info", then "Run anyway".
 - Want to reset the default folder: Delete `%APPDATA%\YT-Song-Downloader\config.json`. The app will go back to C:\Music.
 
@@ -101,10 +101,16 @@ YouTube changes often break older versions of yt-dlp. If you use the .exe, a new
 
 Titles may include text like "(Official Video)", and the artist field may only be the channel name.
 
+## Legal Note
+
+Only download content you have the right to download, and follow the platform's Terms of Service and the copyright laws where you live.
 
 ## Credits
 
 - Built on yt-dlp: https://github.com/yt-dlp/yt-dlp
-- Audio processing with FFmpeg: https://ffmpeg.org
+- Audio and video processing with FFmpeg: https://ffmpeg.org
+- App design inspired by Seal, the Android app: https://github.com/JunkFood02/Seal
 
+## License
 
+MIT, see LICENSE.
