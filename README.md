@@ -1,6 +1,6 @@
 # VidNSong Downloader
 
-A simple Windows desktop app that downloads videos and audio from YouTube, TikTok, Twitter/X, Instagram, and other websites with titles, channel names, and thumbnails saved into the file.
+A simple Windows desktop app that downloads audio and video from YouTube, Spotify (public tracks, albums, and playlists), TikTok, Twitter/X, Instagram, and other websites with titles, artist or channel names, and thumbnails saved into the file.
 
 ## Download
 
@@ -10,12 +10,12 @@ https://github.com/Karim1171/YT-Song-Downloader/releases/latest
 ## Features
 
 - Paste links from YouTube, Spotify (public tracks, albums, and playlists), TikTok, Twitter/X, Instagram, Facebook, Reddit, SoundCloud, and 1,000+ supported sites.
-- Download as **Audio** (MP3, M4A, Opus, FLAC, WAV) or **Video** (MP4, MKV, WEBM).
-- Choose video resolution (Best, 4K, 1440p, 1080p, 720p, etc.) or audio bitrate (up to best quality 0).
-- Automatically writes titles and channel names into file tags.
-- Embeds video thumbnails as album artwork.
-- Remembers your chosen download folder for future downloads.
-- Visual progress bar and live status log.
+- Switch between **Audio** (MP3, M4A, Opus, FLAC, WAV) and **Video** (MP4, MKV, WEBM) with a toggle button.
+- Choose video resolution (`Best`, 4K, 1440p, 1080p, 720p, 480p, 360p) or audio quality (`Best`, 320, 256, 192, 128 kbps — automatically set to `Lossless` for FLAC and WAV).
+- Automatically writes clean titles and artist/channel names into file tags, and embeds thumbnails as album artwork.
+- Automatically skips songs or videos that already exist in the selected output folder with the same format.
+- Shows a live status strip, progress bar, color-coded activity log, `Cancel` button (`Esc`), `Paste` and `Open` buttons, `Copy log`, and `Copy skipped` when any playlist track fails.
+- Matches your Windows Light or Dark mode automatically and remembers your last download folder.
 
 ## Screenshot
 
@@ -24,14 +24,17 @@ Screenshot coming soon
 ## Requirements
 
 - Windows 10 or 11.
-- FFmpeg, required for conversion, video merging, and tagging (needed for both options below).
-- Python 3.10 or newer, only if you run from source. tkinter is included with the standard Windows installer.
+- **FFmpeg** (required): converts audio, merges high-definition video/audio streams, and embeds tags and thumbnails. Needed for both options below.
+- **Node.js or Deno** (optional, recommended): lets the bundled `yt-dlp-ejs` solver handle YouTube's JavaScript challenges locally and reduces `HTTP Error 403: Forbidden` errors. The app automatically detects Deno, Node.js, Bun, or QuickJS at startup and displays it in the top-right corner (`Node installed`, `Deno installed`, etc.).
+- **Python 3.10 or newer** (only if you run from source): `tkinter` is included with the standard Windows Python installer.
 
-To check if FFmpeg is already installed, open PowerShell or Command Prompt and run:
+To check if FFmpeg and a JS runtime are already installed, open PowerShell or Command Prompt and run:
 ```powershell
 ffmpeg -version
+node --version
+deno --version
 ```
-If you see version details, FFmpeg is installed. If Windows shows an error that the command is not recognized, install FFmpeg using the steps below.
+If a command prints a version number, it is installed. You only need **one** JS runtime (either Node.js or Deno). If Windows says a command is not recognized, install it using the steps below.
 
 ## Installation
 
@@ -43,15 +46,25 @@ Install FFmpeg first. Open PowerShell or Command Prompt and run:
 ```powershell
 winget install ffmpeg
 ```
-Restart the app after installing FFmpeg.
+
+Optional (recommended to avoid YouTube `403` errors) — install either Node.js or Deno:
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+or:
+```powershell
+winget install DenoLand.Deno
+```
+Restart the app after installing.
 
 ### Option B (From Source)
 
 For people who want the Python code:
 
-1. Install FFmpeg. Open PowerShell or Command Prompt and run:
+1. Install FFmpeg (and optionally Node.js or Deno). Open PowerShell or Command Prompt and run:
 ```powershell
 winget install ffmpeg
+winget install OpenJS.NodeJS.LTS
 ```
 Restart the terminal after installing.
 
@@ -74,32 +87,34 @@ Run `build_exe.bat`, or run this command manually from the project folder:
 pyinstaller --onefile --windowed --name VidNSong-Downloader --icon app_icon.ico --add-data "app_icon.ico;." --collect-all yt_dlp --collect-all yt_dlp_ejs yt_song_downloader.py
 ```
 
-The file appears at `dist\VidNSong-Downloader.exe`. FFmpeg must still be installed on the machine that runs the .exe.
+The file appears at `dist\VidNSong-Downloader.exe`. FFmpeg must still be installed on the machine that runs the .exe (and Node.js or Deno is recommended).
 
 ## How to Use
 
-1. Paste a media link into the URL field (YouTube, Spotify, TikTok, Twitter/X, Instagram, etc.).
-2. Choose **Audio** or **Video** under the Type dropdown.
-3. Choose your preferred format and quality / resolution.
-4. Choose an output folder with the Browse button, or type a path into the box.
-5. Click Download.
+1. Paste a media link into the **URL** field (or click **Paste**; press `Ctrl+L` to jump back to the URL box).
+2. Choose **Audio** or **Video** with the **Type** toggle.
+3. Choose your **Format** and **Quality** / **Resolution** (`FLAC` and `WAV` automatically lock to `Lossless`).
+4. Choose a folder under **Save to** with **Browse...**, or type a path into the box (click **Open** to open it in File Explorer).
+5. Click **Download** or press **Enter**. Click **Cancel** (or press **Esc**) to stop a running download.
 
-Songs and videos go to C:\Music the first time. Choose another folder with Browse, and the app will remember it for next time.
+Songs and videos go to `C:\Music` the first time. Choose another folder with **Browse...**, and the app will remember it for next time. Re-running a playlist in the same folder skips tracks that are already saved there.
 
 ## Troubleshooting
 
-- "FFmpeg not found": Install FFmpeg (run `winget install ffmpeg` in PowerShell or Command Prompt) and restart the app.
-- Downloads fail: Run the following command and try again:
+- **"FFmpeg missing"**: Open PowerShell or Command Prompt, run `winget install ffmpeg`, and restart the app.
+- **`HTTP Error 403: Forbidden`**: Make sure you are on the latest release and check the top-right status strip. If it says `JS runtime missing`, install Node.js (`winget install OpenJS.NodeJS.LTS`) or Deno (`winget install DenoLand.Deno`) and restart the app. VPNs or flagged networks can also trigger `403` errors—try disconnecting the VPN or retrying later.
+- **"Sign in to confirm you're not a bot" / browser sign-in prompt**: YouTube occasionally flags an IP address or rapid burst of downloads as automated traffic (common on VPNs, hotspots, or shared Wi-Fi). Wait a bit, disconnect any VPN/proxy, or switch networks and try again.
+- **Downloads fail in general**: If running from source, update `yt-dlp` and try again:
 ```powershell
 pip install -U "yt-dlp[default]"
 ```
-Site changes often break older versions of yt-dlp. If you use the .exe, a newer release may be needed.
-- Windows SmartScreen warning on the .exe: The app is not code-signed. Click "More info", then "Run anyway".
-- Want to reset the default folder: Delete `%APPDATA%\VidNSong-Downloader\config.json`. The app will go back to C:\Music.
+Site changes often break older versions of `yt-dlp`. If you use the `.exe`, a newer release may be needed.
+- **Windows SmartScreen warning on the `.exe`**: The app is not code-signed. Click "More info", then "Run anyway".
+- **Reset the default folder**: Delete `%APPDATA%\VidNSong-Downloader\config.json`. The app will go back to `C:\Music`.
 
 ## Notes on Metadata
 
-Titles may include text like "(Official Video)", and the artist field may only be the channel name for direct YouTube links.
+For direct YouTube links, titles may include text like "(Official Video)", and the artist field may only be the channel name.
 
 ## Spotify Link Lookup
 
@@ -108,7 +123,7 @@ Spotify encrypts its audio streams, so the app does not download audio from Spot
 - Playlists must be set to **Public**. Private playlists, Liked Songs, and personalized mixes are not supported.
 - Songs that already exist in the selected output folder with the same format are skipped automatically (both for Spotify and YouTube playlists).
 - Spotify's public embed page returns at most 100 tracks per playlist. The app warns you in the log if a playlist hits that limit.
-- If a song's YouTube lookup takes more than 15 seconds, stalls while connecting, or has no close match, the app skips that song, prints an error in the log, and continues with the rest of the playlist.
+- If a song's YouTube lookup takes more than 15 seconds, stalls while connecting, or has no close match, the app skips that song, logs an error, and continues with the rest of the playlist. Use **Copy skipped** afterward to grab the list of failed tracks.
 
 ## Legal Note
 

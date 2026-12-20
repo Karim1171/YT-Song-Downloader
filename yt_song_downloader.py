@@ -442,6 +442,12 @@ def clean_error_text(err) -> str:
 
 
 JS_RUNTIME_CANDIDATES = ("deno", "node", "bun", "quickjs")
+JS_RUNTIME_LABELS = {
+    "deno": "Deno",
+    "node": "Node",
+    "bun": "Bun",
+    "quickjs": "QuickJS",
+}
 
 
 def detect_js_runtimes() -> dict:
@@ -655,19 +661,44 @@ class App:
             fg=c["fg"],
         ).pack(side="left")
 
+        status_strip = tk.Frame(header, bg=c["bg"])
+        status_strip.pack(side="right", pady=(4, 0))
+
+        js_name = next((n for n in JS_RUNTIME_CANDIDATES if n in self.js_runtimes), None)
+        if js_name:
+            js_label = f"{JS_RUNTIME_LABELS[js_name]} installed"
+            tk.Label(
+                status_strip,
+                text=js_label,
+                font=("Segoe UI", 8),
+                bg=c["bg"],
+                fg=c["fg_muted"],
+            ).pack(side="left")
+        else:
+            self._make_link_button(
+                status_strip, "JS runtime missing", self.show_js_help, fg=c["warn"]
+            ).pack(side="left")
+
+        tk.Label(
+            status_strip,
+            text="  ·  ",
+            font=("Segoe UI", 8),
+            bg=c["bg"],
+            fg=c["fg_dim"],
+        ).pack(side="left")
+
         if self.ffmpeg_ok:
             tk.Label(
-                header,
+                status_strip,
                 text="FFmpeg ready",
                 font=("Segoe UI", 8),
                 bg=c["bg"],
                 fg=c["fg_muted"],
-            ).pack(side="right", pady=(4, 0))
+            ).pack(side="left")
         else:
-            ffmpeg_btn = self._make_link_button(
-                header, "FFmpeg missing — install guide", self.show_ffmpeg_help, fg=c["warn"]
-            )
-            ffmpeg_btn.pack(side="right", pady=(4, 0))
+            self._make_link_button(
+                status_strip, "FFmpeg missing", self.show_ffmpeg_help, fg=c["warn"]
+            ).pack(side="left")
 
         tk.Frame(root_pad, height=1, bg=c["border"]).pack(fill="x", pady=(0, 14))
 
@@ -1160,6 +1191,17 @@ class App:
             "FFmpeg is required to convert audio, merge video streams, and embed tags.\n\n"
             "Open PowerShell or Command Prompt and run:\n"
             "    winget install ffmpeg\n\n"
+            "Then restart VidNSong Downloader.",
+        )
+
+    def show_js_help(self):
+        messagebox.showinfo(
+            "Install a JS Runtime",
+            "Node.js or Deno helps yt-dlp solve YouTube's JavaScript checks locally "
+            "and avoid HTTP Error 403 errors.\n\n"
+            "Open PowerShell or Command Prompt and install either one:\n"
+            "    winget install OpenJS.NodeJS.LTS\n"
+            "    winget install DenoLand.Deno\n\n"
             "Then restart VidNSong Downloader.",
         )
 
