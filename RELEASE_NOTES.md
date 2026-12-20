@@ -1,3 +1,17 @@
+# Release Notes - v1.3.2
+
+## Overview
+
+v1.3.2 adds a live JS runtime indicator in the app header alongside FFmpeg and refreshes the README documentation.
+
+## What's New in v1.3.2
+
+- **Header JS Runtime Status**: Displays whichever runtime is detected at startup (`Deno installed`, `Node installed`, `Bun installed`, or `QuickJS installed`) next to `FFmpeg ready`, or a clickable amber `JS runtime missing` link with `winget` install instructions for Node.js and Deno.
+- **Shortened Missing-Dependency Labels**: Tightened `FFmpeg missing` so both warnings fit cleanly side by side even at the minimum `620×460` window size.
+- **Updated README**: Documented Spotify support, the optional Node.js/Deno requirement, `HTTP Error 403` troubleshooting, YouTube's bot sign-in prompt, the `Audio`/`Video` toggle, `Best`/`Lossless` quality handling, `Cancel`/`Esc`/`Ctrl+L`, and automatic skip-existing for playlists.
+
+---
+
 # Release Notes - v1.3.1
 
 ## Overview
