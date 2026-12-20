@@ -1,3 +1,18 @@
+# Release Notes - v1.2.0
+
+## Overview
+
+v1.2.0 renames the app to **VidNSong Downloader** and adds public Spotify track, album, and playlist lookup powered by YouTube matching.
+
+## What's New in v1.2.0
+
+- **Renamed to VidNSong Downloader**: Updated the app window title, executable (`VidNSong-Downloader.exe`), build script, and config folder (`%APPDATA%\VidNSong-Downloader\config.json`, while still reading your previous folder from `%APPDATA%\YT-Song-Downloader\config.json`).
+- **Spotify Link Lookup**: Paste a public Spotify track, album, playlist, `spotify:` URI, or share link (`spotify.link` / `spoti.fi`). The app reads track names, artists, and durations from Spotify's public embed page, picks the closest YouTube match, downloads audio (or video) with YouTube's cover art, and writes clean Spotify title/artist tags into the file.
+- **Timeout & Skip Handling**: Each YouTube lookup times out after 15 seconds (with `socket_timeout=15` and retries on downloads). Timed-out, unmatched, or failed songs are logged as red `ERROR` lines and summarized at the end without stopping the rest of the playlist.
+- **Known Limits**: Playlists must be public; Spotify's public embed page returns at most 100 tracks per playlist (the app warns you when a playlist hits that limit).
+
+---
+
 # Release Notes - v1.1.0
 
 ## Overview
