@@ -71,7 +71,7 @@ python yt_song_downloader.py
 
 Run `build_exe.bat`, or run this command manually from the project folder:
 ```powershell
-pyinstaller --onefile --windowed --name VidNSong-Downloader --icon app_icon.ico --add-data "app_icon.ico;." --collect-all yt_dlp yt_song_downloader.py
+pyinstaller --onefile --windowed --name VidNSong-Downloader --icon app_icon.ico --add-data "app_icon.ico;." --collect-all yt_dlp --collect-all yt_dlp_ejs yt_song_downloader.py
 ```
 
 The file appears at `dist\VidNSong-Downloader.exe`. FFmpeg must still be installed on the machine that runs the .exe.
@@ -91,7 +91,7 @@ Songs and videos go to C:\Music the first time. Choose another folder with Brows
 - "FFmpeg not found": Install FFmpeg (run `winget install ffmpeg` in PowerShell or Command Prompt) and restart the app.
 - Downloads fail: Run the following command and try again:
 ```powershell
-pip install -U yt-dlp
+pip install -U "yt-dlp[default]"
 ```
 Site changes often break older versions of yt-dlp. If you use the .exe, a newer release may be needed.
 - Windows SmartScreen warning on the .exe: The app is not code-signed. Click "More info", then "Run anyway".
@@ -106,6 +106,7 @@ Titles may include text like "(Official Video)", and the artist field may only b
 Spotify encrypts its audio streams, so the app does not download audio from Spotify directly. When you paste a public Spotify track, album, or playlist link, the app reads the song title, artist, and track length from Spotify's public embed page, searches YouTube for the closest matching upload, downloads the audio (or video) and cover art from YouTube, and writes the clean Spotify title and artist tags into the file.
 
 - Playlists must be set to **Public**. Private playlists, Liked Songs, and personalized mixes are not supported.
+- Songs that already exist in the selected output folder with the same format are skipped automatically (both for Spotify and YouTube playlists).
 - Spotify's public embed page returns at most 100 tracks per playlist. The app warns you in the log if a playlist hits that limit.
 - If a song's YouTube lookup takes more than 15 seconds, stalls while connecting, or has no close match, the app skips that song, prints an error in the log, and continues with the rest of the playlist.
 

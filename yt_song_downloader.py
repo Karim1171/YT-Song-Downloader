@@ -441,6 +441,34 @@ def clean_error_text(err) -> str:
     return " ".join(str(err).replace("\r", " ").split())
 
 
+JS_RUNTIME_CANDIDATES = ("deno", "node", "bun", "quickjs")
+
+
+def detect_js_runtimes() -> dict:
+    """Enable installed JS runtimes when yt_dlp_ejs is available to solve YouTube challenges."""
+    try:
+        import yt_dlp_ejs  # noqa: F401
+    except ImportError:
+        return {}
+    runtimes = {}
+    for name in JS_RUNTIME_CANDIDATES:
+        path = shutil.which(name)
+        if path:
+            runtimes[name] = {"path": path}
+    return runtimes
+
+
+def is_403_error(err) -> bool:
+    """Check whether a yt-dlp error looks like an HTTP 403 Forbidden response."""
+    text = str(err).lower()
+    return "403" in text and "forbidden" in text
+
+
+def file_already_exists(path: Path) -> bool:
+    """Return True when path is a non-empty file already saved on disk."""
+    return path.is_file() and path.stat().st_size > 0
+
+
 class OverrideMetadataPP(yt_dlp.postprocessor.PostProcessor):
     """Apply clean Spotify title, artist, and album tags before FFmpegMetadata runs."""
 
@@ -596,6 +624,7 @@ class App:
         self._copy_token = 0
         self._last_audio_quality = "Best"
         self.ffmpeg_ok = shutil.which("ffmpeg") is not None
+        self.js_runtimes = detect_js_runtimes()
 
         root.title("VidNSong Downloader")
         root.geometry("740x540")
@@ -1418,7 +1447,17 @@ class App:
             target=self.worker, args=(url, folder, mode, fmt, quality), daemon=True
         ).start()
 
-    def build_ydl_opts(self, out: Path, mode: str, fmt: str, quality: str, filename=None, hook=None):
+    def build_ydl_opts(
+        self,
+        out: Path,
+        mode: str,
+        fmt: str,
+        quality: str,
+        filename=None,
+        hook=None,
+        fallback_403: bool = False,
+        match_filter=None,
+    ):
         out_name = f"{filename}.%(ext)s" if filename else "%(title)s.%(ext)s"
         base_opts = {
             "outtmpl": str(out / out_name),
@@ -1430,6 +1469,10 @@ class App:
             "quiet": True,
             "no_warnings": True,
         }
+        if self.js_runtimes:
+            base_opts["js_runtimes"] = self.js_runtimes
+        if match_filter is not None:
+            base_opts["match_filter"] = match_filter
 
         if mode == "Video":
             res_map = {
@@ -1442,7 +1485,18 @@ class App:
                 "360p": 360,
             }
             h = res_map.get(quality)
-            if h:
+            if fallback_403:
+                if h:
+                    format_selector = (
+                        f"bestvideo[height<={h}][protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
+                        f"best[height<={h}][protocol^=m3u8]/best[height<={h}]/best"
+                    )
+                else:
+                    format_selector = (
+                        "bestvideo[protocol^=m3u8]+bestaudio[protocol^=m3u8]/"
+                        "best[protocol^=m3u8]/best"
+                    )
+            elif h:
                 format_selector = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
             else:
                 format_selector = "bestvideo+bestaudio/best"
@@ -1454,7 +1508,11 @@ class App:
                 {"key": "EmbedThumbnail"},
             ]
         else:
-            base_opts["format"] = "bestaudio/best"
+            base_opts["format"] = (
+                "bestaudio[ext=m4a]/bestaudio[protocol^=m3u8]/bestaudio/best"
+                if fallback_403
+                else "bestaudio/best"
+            )
             base_opts["postprocessors"] = [
                 {
                     "key": "FFmpegExtractAudio",
@@ -1526,6 +1584,7 @@ class App:
             )
 
         succeeded = 0
+        existed = 0
         skipped = []
         cancelled = False
         for idx, track in enumerate(tracks, start=1):
@@ -1533,6 +1592,14 @@ class App:
                 cancelled = True
                 break
             label = f"{track['artist']} - {track['title']}" if track["artist"] else track["title"]
+            raw_stem = sanitize_filename(label)
+            expected_path = out / f"{raw_stem}.{fmt}"
+            if file_already_exists(expected_path):
+                existed += 1
+                self.msgs.put(("log", f"[{idx}/{total_tracks}] Already exists, skipped: {label}"))
+                self.msgs.put(("progress", idx / total_tracks * 100))
+                continue
+
             self.msgs.put(("status", f"[{idx}/{total_tracks}] Searching: {label}"))
             self.msgs.put(("pct", ""))
 
@@ -1555,7 +1622,6 @@ class App:
                 cancelled = True
                 break
 
-            raw_stem = sanitize_filename(label)
             safe_name = raw_stem.replace("%", "%%")
             track_hook = self.make_spotify_hook(idx, total_tracks, label)
             last_error = None
@@ -1570,35 +1636,61 @@ class App:
                     ("log", f"[{idx}/{total_tracks}] {prefix}: {match['title']} ({diff_info})")
                 )
 
-                opts = self.build_ydl_opts(out, mode, fmt, quality, filename=safe_name, hook=track_hook)
-                before_files = set(out.iterdir())
-                try:
-                    with yt_dlp.YoutubeDL(opts) as ydl:
-                        ydl.add_post_processor(
-                            OverrideMetadataPP(track["title"], track["artist"], track["album"]),
-                            when="pre_process",
-                        )
-                        ydl.download([match["url"]])
-                    saved = True
-                    succeeded += 1
-                    self.msgs.put(("log", f"[{idx}/{total_tracks}] Saved: {label}"))
+                for fallback_403 in (False, True):
+                    if self.cancel_event.is_set():
+                        cancelled = True
+                        break
+                    opts = self.build_ydl_opts(
+                        out,
+                        mode,
+                        fmt,
+                        quality,
+                        filename=safe_name,
+                        hook=track_hook,
+                        fallback_403=fallback_403,
+                    )
+                    before_files = set(out.iterdir())
+                    try:
+                        with yt_dlp.YoutubeDL(opts) as ydl:
+                            ydl.add_post_processor(
+                                OverrideMetadataPP(track["title"], track["artist"], track["album"]),
+                                when="pre_process",
+                            )
+                            ydl.download([match["url"]])
+                        saved = True
+                        succeeded += 1
+                        self.msgs.put(("log", f"[{idx}/{total_tracks}] Saved: {label}"))
+                        break
+                    except DownloadCancelled:
+                        cleanup_failed_download(out, before_files, raw_stem)
+                        cancelled = True
+                        break
+                    except Exception as e:
+                        cleanup_failed_download(out, before_files, raw_stem)
+                        last_error = clean_error_text(e)
+                        if is_403_error(e) and not fallback_403:
+                            self.msgs.put(
+                                (
+                                    "log_warn",
+                                    f"[{idx}/{total_tracks}] Got 403; retrying with alternate stream format...",
+                                )
+                            )
+                            continue
+                        break
+
+                if saved or cancelled:
                     break
-                except DownloadCancelled:
-                    cleanup_failed_download(out, before_files, raw_stem)
-                    cancelled = True
-                    break
-                except Exception as e:
-                    cleanup_failed_download(out, before_files, raw_stem)
-                    last_error = clean_error_text(e)
-                    if attempt < len(matches):
-                        self.msgs.put(
-                            ("log_warn", f"[{idx}/{total_tracks}] Attempt {attempt} failed ({last_error}); trying another upload...")
-                        )
+                if attempt < len(matches):
+                    self.msgs.put(
+                        ("log_warn", f"[{idx}/{total_tracks}] Attempt {attempt} failed ({last_error}); trying another upload...")
+                    )
 
             if cancelled:
                 break
 
             if not saved:
+                if is_403_error(last_error) and not self.js_runtimes:
+                    last_error += " (tip: install Deno or Node.js if 403s persist)"
                 reason = f"Download failed: {last_error}"
                 skipped.append((label, reason))
                 self.msgs.put(("log_error", f"ERROR [{idx}/{total_tracks}] Skipped {label}: {reason}"))
@@ -1609,24 +1701,20 @@ class App:
                 break
 
         self.msgs.put(("skipped", skipped))
+        parts = [f"{succeeded}/{total_tracks} downloaded"]
+        if existed:
+            parts.append(f"{existed} already existed")
+        if skipped:
+            parts.append(f"{len(skipped)} skipped")
         if cancelled:
-            summary = f"Cancelled: {succeeded}/{total_tracks} downloaded"
-            if skipped:
-                summary += f", {len(skipped)} skipped."
-            else:
-                summary += "."
-            self.msgs.put(("cancelled", summary))
+            self.msgs.put(("cancelled", f"Cancelled: {', '.join(parts)}."))
             return
 
-        summary = f"Finished: {succeeded}/{total_tracks} downloaded"
         if skipped:
-            summary += f", {len(skipped)} skipped."
             self.msgs.put(("log_warn", "Skipped tracks:"))
             for label, reason in skipped:
                 self.msgs.put(("log_error", f"  - {label} ({reason})"))
-        else:
-            summary += "."
-        self.msgs.put(("done", summary))
+        self.msgs.put(("done", f"Finished: {', '.join(parts)}."))
 
     def worker(self, url, folder, mode, fmt, quality):
         out = Path(folder)
@@ -1637,10 +1725,76 @@ class App:
                 self.worker_spotify(url, out, mode, fmt, quality)
                 return
 
-            opts = self.build_ydl_opts(out, mode, fmt, quality)
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([url])
-            self.msgs.put(("done", "Finished."))
+            already_existed = set()
+            downloaded_ids = set()
+            ydl_ref = [None]
+
+            def direct_hook(d):
+                if d.get("status") == "finished":
+                    vid_id = (d.get("info_dict") or {}).get("id")
+                    if vid_id:
+                        downloaded_ids.add(vid_id)
+                self.hook(d)
+
+            def skip_existing_filter(info, *, incomplete=False):
+                if incomplete:
+                    return None
+                ydl = ydl_ref[0]
+                if ydl is None:
+                    return None
+                try:
+                    expected = Path(ydl.prepare_filename(info)).with_suffix(f".{fmt}")
+                except Exception:
+                    return None
+                if file_already_exists(expected):
+                    title = info.get("title") or expected.stem
+                    vid_key = info.get("id") or expected.name
+                    if vid_key not in downloaded_ids and vid_key not in already_existed:
+                        already_existed.add(vid_key)
+                        self.msgs.put(("log", f"Already exists, skipped: {title}"))
+                    return f"Already exists: {expected.name}"
+                return None
+
+            last_error = None
+            for fallback_403 in (False, True):
+                opts = self.build_ydl_opts(
+                    out,
+                    mode,
+                    fmt,
+                    quality,
+                    hook=direct_hook,
+                    fallback_403=fallback_403,
+                    match_filter=skip_existing_filter,
+                )
+                try:
+                    with yt_dlp.YoutubeDL(opts) as ydl:
+                        ydl_ref[0] = ydl
+                        ydl.download([url])
+                    last_error = None
+                    break
+                except DownloadCancelled:
+                    raise
+                except Exception as e:
+                    last_error = e
+                    if is_403_error(e) and not fallback_403:
+                        self.msgs.put(
+                            ("log_warn", "Got 403; retrying with alternate stream format...")
+                        )
+                        continue
+                    raise
+
+            if last_error is not None:
+                raise last_error
+
+            n_dl = len(downloaded_ids)
+            n_ex = len(already_existed)
+            if n_ex and n_dl == 0:
+                summary = f"Already downloaded ({n_ex} skipped)." if n_ex > 1 else "Already downloaded, skipped."
+            elif n_ex:
+                summary = f"Finished: {n_dl} downloaded, {n_ex} already existed."
+            else:
+                summary = "Finished."
+            self.msgs.put(("done", summary))
         except DownloadCancelled:
             for p in set(out.iterdir()) - before_files:
                 if p.is_file() and p.suffix.lower() in {".part", ".ytdl", ".temp", ".webp", ".jpg", ".jpeg", ".png"}:
@@ -1650,7 +1804,10 @@ class App:
                         pass
             self.msgs.put(("cancelled", "Cancelled."))
         except Exception as e:
-            self.msgs.put(("error", f"Error: {clean_error_text(e)}"))
+            msg = clean_error_text(e)
+            if is_403_error(e) and not self.js_runtimes:
+                msg += " (tip: install Deno or Node.js if 403s persist)"
+            self.msgs.put(("error", f"Error: {msg}"))
 
     def poll(self):
         try:

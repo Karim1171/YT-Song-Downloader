@@ -1,3 +1,17 @@
+# Release Notes - v1.3.1
+
+## Overview
+
+v1.3.1 improves YouTube `HTTP 403` reliability by bundling `yt-dlp[default]` (`yt-dlp-ejs`) with automatic JS runtime detection and stream fallback, and adds automatic skipping for songs already saved in the same folder.
+
+## What's New in v1.3.1
+
+- **Bundled `yt-dlp-ejs` & JS Runtime Support**: Switched to `yt-dlp[default]` (`yt-dlp-ejs`, `brotli`, `pycryptodomex`, updated `certifi`) and bundled `yt_dlp_ejs` inside the `.exe`. When Deno, Node.js, Bun, or QuickJS is installed on a PC, the app enables it automatically so YouTube signature challenges solve locally.
+- **Targeted `403` Fallback Retry**: If a stream returns `HTTP Error 403: Forbidden`, the app retries once with an alternate stream format (`m4a` / HLS `m3u8` for audio, HLS `m3u8` for video) before moving to another upload or reporting an error. If no JS runtime is installed when a `403` occurs, the error includes a tip to install Deno or Node.js.
+- **Skip Already-Downloaded Files**: Re-running a Spotify or YouTube playlist (or single link) in the same output folder automatically skips non-empty files that already exist with the same format. Empty (`0`-byte) files are re-downloaded, and switching to a different output folder downloads normally.
+
+---
+
 # Release Notes - v1.3.0
 
 ## Overview
