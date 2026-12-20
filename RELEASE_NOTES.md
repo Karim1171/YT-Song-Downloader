@@ -1,3 +1,17 @@
+# Release Notes - v1.3.0
+
+## Overview
+
+v1.3.0 gives **VidNSong Downloader** a native matte Windows desktop UI, hardens active/error download states, and updates `yt-dlp` with safer retry and cleanup logic.
+
+## What's New in v1.3.0
+
+- **Native Windows UI Redesign**: Matches Windows Light/Dark mode (including the native titlebar on Windows 10 right on normal-window launch), adds DPI scaling, `Segoe UI` controls with a `Consolas` activity log, a segmented `Audio | Video` switch, `Paste` / `Open` / `Copy log` / `Clear` actions, right-click menus, an auto-hiding scrollbar, and a flat `6px` progress bar.
+- **Better Download Controls & Edge Cases**: Turns `Download` into a fixed-width `Cancel` button while running (also bound to `Esc`), locks inputs mid-download, replaces bare `0` quality with readonly `Best` / bitrate options (and `Lossless` for `flac`/`wav`), truncates long titles cleanly with a right-aligned percentage, switches blank-field and missing-FFmpeg feedback to non-blocking inline cues, adds `Ctrl+L` and conditional `Copy skipped`, and raises muted-text contrast to AA.
+- **Spotify Reliability & `yt-dlp` Update**: Bundled `yt-dlp 2026.12.12` (resolving `VISIONOS` `HTTP 403` errors), added leftover `.webp`/`.part` cleanup on failed attempts, added strict alternate-upload retries (with stopword filtering so retries don't grab the wrong track), cleaned carriage returns out of error messages, and bumped retries to 3.
+
+---
+
 # Release Notes - v1.2.0
 
 ## Overview
